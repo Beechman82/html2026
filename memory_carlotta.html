@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory – Los geht's!</title>
+    <style>
+        body {
+            font-family: 'Comic Sans MS', 'Arial', sans-serif;
+            background-color: #fcfbf7;
+            background-image: linear-gradient(#e5e2d3 1px, transparent 1px), linear-gradient(90deg, #e5e2d3 1px, transparent 1px);
+            background-size: 25px 25px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #333;
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 5px;
+            font-size: 2.2rem;
+            text-align: center;
+        }
+        .subtitle {
+            font-size: 1.2rem;
+            color: #555;
+            margin-bottom: 20px;
+        }
+        .info-panel {
+            display: flex;
+            gap: 30px;
+            align-items: center;
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            font-weight: bold;
+            background: #fff;
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border: 2px solid #dcd7c9;
+        }
+        button#restart {
+            background-color: #f1c40f;
+            border: 3px solid #d4ac0d;
+            padding: 8px 18px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.2s ease;
+        }
+        button#restart:hover {
+            background-color: #f39c12;
+            transform: scale(1.05);
+        }
+        .memory-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            max-width: 600px;
+            width: 100%;
+            padding: 10px;
+        }
+        .card {
+            background-color: #e8e5dc;
+            border: 3px solid #7f8c8d;
+            border-radius: 12px;
+            height: 90px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.2s, background-color 0.2s, border-color 0.2s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        .card:hover {
+            border-color: #34495e;
+            transform: translateY(-2px);
+        }
+        .card.hidden {
+            background-color: #dedbd0;
+            color: transparent;
+        }
+        .card.matched {
+            background-color: #d4efdf;
+            border-color: #27ae60;
+            color: #27ae60;
+            cursor: default;
+            transform: none;
+        }
+        .card.flipped {
+            background-color: #ffffff;
+            color: #2c3e50;
+        }
+        #win-message {
+            margin-top: 20px;
+            font-size: 1.6rem;
+            color: #27ae60;
+            font-weight: bold;
+            display: none;
+            text-align: center;
+            background: #fff;
+            padding: 10px 20px;
+            border-radius: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Memory – Los geht's!</h1>
+    <div class="subtitle">Finde die passenden Additionsaufgaben und Ergebnisse!</div>
+
+    <div class="info-panel">
+        <button id="restart" onclick="startGame()">Neustart</button>
+        <div>Versuche: <span id="attempts">0</span></div>
+    </div>
+
+    <div class="memory-grid" id="grid"></div>
+
+    <div id="win-message">🎉 Super gemacht! Du hast alle Paare gefunden! 🎉</div>
+
+    <script>
+        const pairs = [
+            { id: 1, text: "3 + 17" },
+            { id: 1, text: "20" },
+            { id: 2, text: "7 + 9" },
+            { id: 2, text: "16" },
+            { id: 3, text: "2 + 8" },
+            { id: 3, text: "10" },
+            { id: 4, text: "3 + 2" },
+            { id: 4, text: "5" },
+            { id: 5, text: "4 + 4" },
+            { id: 5, text: "8" },
+            { id: 6, text: "6 + 6" },
+            { id: 6, text: "12" },
+            { id: 7, text: "7 + 7" },
+            { id: 7, text: "14" },
+            { id: 8, text: "10 + 8" },
+            { id: 8, text: "18" }
+        ];
+
+        let cards = [];
+        let flippedCards = []; // Aktuell aufgedeckte Karten des aktuellen Zuges
+        let previousFlipped = []; // Karten des vorherigen Zuges, die noch offen blieben
+        let matchedPairs = 0;
+        let attempts = 0;
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function startGame() {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            matchedPairs = 0;
+            attempts = 0;
+            document.getElementById('attempts').innerText = attempts;
+            document.getElementById('win-message').style.display = 'none';
+            flippedCards = [];
+            previousFlipped = [];
+
+            cards = shuffle([...pairs]);
+
+            cards.forEach((item) => {
+                const card = document.createElement('div');
+                card.classList.add('card', 'hidden');
+                card.dataset.id = item.id;
+                card.innerText = item.text;
+
+                card.addEventListener('click', () => flipCard(card, item));
+                grid.appendChild(card);
+            });
+        }
+
+        function flipCard(card, item) {
+            // Wenn die Karte bereits aufgedeckt, im Ziel oder gerade aktiv ist, abbrechen
+            if (card.classList.contains('matched') || card.classList.contains('flipped')) return;
+
+            // Schritt 1: Falls vom vorherigen Zug noch zwei Karten offen sind, 
+            // werden sie jetzt beim Antippen des neuen Paares zugedeckt (bzw. ausgewertet).
+            if (previousFlipped.length === 2) {
+                const [c1, c2] = previousFlipped;
+                c1.classList.remove('flipped');
+                c1.classList.add('hidden');
+                c2.classList.remove('flipped');
+                c2.classList.add('hidden');
+                previousFlipped = [];
+            }
+
+            // Karte aufdecken
+            card.classList.remove('hidden');
+            card.classList.add('flipped');
+            flippedCards.push({ element: card, item: item });
+
+            // Wenn das Paar komplett ist (2 Karten im aktuellen Zug)
+            if (flippedCards.length === 2) {
+                attempts++;
+                document.getElementById('attempts').innerText = attempts;
+
+                const [card1, card2] = flippedCards;
+                const isMatch = card1.item.id === card2.item.id && card1.element !== card2.element;
+
+                if (isMatch) {
+                    // Direkt als richtig markieren
+                    card1.element.classList.add('matched');
+                    card2.element.classList.add('matched');
+                    matchedPairs++;
+                    flippedCards = [];
+
+                    if (matchedPairs === 8) {
+                        document.getElementById('win-message').style.display = 'block';
+                    }
+                } else {
+                    // Für den nächsten Zug merken, damit sie beim nächsten Antippen umdrehen
+                    previousFlipped = [card1.element, card2.element];
+                    flippedCards = [];
+                }
+            }
+        }
+
+        startGame();
+    </script>
+
+</body>
+</html>
